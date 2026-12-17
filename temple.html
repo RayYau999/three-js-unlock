@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101619" />
+    <title>失落神廟：潮汐王冠 · 密室調查</title>
+  </head>
+  <body>
+    <main class="game temple">
+      <header class="masthead">
+        <div>
+          <p class="eyebrow">CASE 019 / 遺跡冒險</p>
+          <h1>失落神廟：潮汐王冠</h1>
+        </div>
+        <div class="header-actions">
+          <a class="quiet" href="./">故事選單</a>
+          <button id="temple-restart" class="quiet" type="button">重新開始</button>
+        </div>
+      </header>
+      <div class="layout">
+        <section class="stage" aria-labelledby="temple-heading">
+          <div id="temple-viewport" class="viewport temple-viewport" aria-hidden="true"></div>
+          <div class="temple-console">
+            <p id="temple-step" class="eyebrow"></p>
+            <h2 id="temple-heading" tabindex="-1"></h2>
+            <p id="temple-description"></p>
+            <div id="temple-puzzle"></div>
+            <p id="temple-feedback" role="status" class="temple-feedback"></p>
+          </div>
+        </section>
+        <aside class="dossier" aria-label="探險筆記">
+          <p class="eyebrow">FIELD NOTES / 探險筆記</p>
+          <p id="temple-alarms"></p>
+          <button id="temple-hint" class="quiet" type="button">看提示</button>
+          <p id="temple-hint-text" role="status"></p>
+          <details id="temple-notebook">
+            <summary>已發現的線索</summary>
+            <ol id="temple-notes"></ol>
+          </details>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="/src/temple.js"></script>
+  </body>
+</html>

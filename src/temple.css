@@ -1,0 +1,27 @@
+.temple { --amber: #ffce7e; }
+.temple-viewport { height: clamp(210px, 42vh, 390px); background: radial-gradient(ellipse at center, #514a35, #161f20 74%); }
+.temple-console { padding: clamp(14px, 3vw, 25px); border-top: 1px solid var(--line); }
+.temple-console h2 { font-size: clamp(1.3rem, 3vw, 1.8rem); margin: 0; }
+.temple-console p:not(:first-child) { line-height: 1.6; }
+.temple-puzzle-row, .temple-console form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0; }
+.temple-console button, .temple-console input { border: 1px solid #ffffff3b; border-radius: 3px; padding: 8px 11px; min-height: 42px; color: inherit; background: #232d2c; }
+.temple-console button:hover, .temple-console button[aria-pressed='true'], .temple-console .socket:hover { border-color: var(--amber); }
+.temple-console button[aria-pressed='true'] { background: #514021; }
+.temple-console input { width: 7ch; font: 1.15rem monospace; letter-spacing: .12em; }
+.temple-console output { min-width: 7ch; }
+.temple-console .stone-clue { border-left: 3px solid #bc9d68; background: #202927; padding: 8px 12px; color: #e2d4b8; }
+.temple-console .socket { border-style: dashed; background: #131d1e; }
+.temple-console .tile { display: flex; align-items: center; gap: .45em; }
+.temple-console .tile-icon { font: 1.45rem Georgia, serif; }
+.temple-console .crowns { align-items: stretch; }
+.temple-console .crown-choice { display: grid; justify-items: center; gap: 4px; min-width: 74px; }
+.temple-console .crown-choice svg { display: block; width: 58px; height: 36px; }
+.temple-console .dial-slots { display: flex; flex-wrap: wrap; gap: 5px; }
+.temple-console .dial-slots span { display: grid; place-items: center; width: 30px; height: 29px; font-size: .85rem; border: 1px solid var(--line); }
+.temple-console .dial-slots .target { border-color: #dbb26e; }
+.temple-console .dial-slots .current { background: #acd6cd; color: #11191a; }
+.temple-feedback { min-height: 1.5em; margin-bottom: 0; color: var(--amber); }
+.temple-feedback[data-trap='true'] { color: #ffab97; }
+#temple-notebook { border-top: 1px solid var(--line); padding-top: 14px; }
+#temple-notes { padding-inline-start: 1.3em; line-height: 1.55; }
+#temple-notes li { padding: 4px 0; }
