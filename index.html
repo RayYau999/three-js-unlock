@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101619" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='5' fill='%23101619'/%3E%3Ctext x='16' y='24' text-anchor='middle' fill='%23ffcd80' font-size='24' font-family='monospace'%3E8%3C/text%3E%3C/svg%3E" />
+    <title>最後一班電梯 · 密室調查</title>
+  </head>
+  <body>
+    <main class="game">
+      <header class="masthead">
+        <div>
+          <p class="eyebrow">密室調查 / CASE 008</p>
+          <h1>最後一班電梯</h1>
+        </div>
+        <button id="restart" class="quiet" type="button">重新開始</button>
+      </header>
+      <div class="layout">
+        <section class="stage" aria-label="3D 調查現場">
+          <div id="viewport" class="viewport">
+            <div class="scene-label"><span class="led"></span><span id="scene-label">電梯 · 公告板</span></div>
+            <div id="hotspots"></div>
+            <div id="ending" class="ending" hidden>
+              <p class="eyebrow">CASE 008 / 脫出成功</p>
+              <h2 tabindex="-1">你走出了大樓</h2>
+              <p>門外的腳印還沒乾。那名住戶比你早一步逃出去了。</p>
+            </div>
+          </div>
+          <nav id="views" aria-label="切換觀察位置"></nav>
+        </section>
+        <aside class="dossier" aria-label="調查筆記">
+          <p class="eyebrow">FIELD NOTES / 調查筆記</p>
+          <h2 id="chapter">01 · 卡住的電梯</h2>
+          <p id="status" role="status">你來調查住戶失蹤案，電梯卻停在半途。先看看那張最新的維修告示。</p>
+          <ol id="evidence" aria-label="已發現的線索"></ol>
+          <p class="controls">切換觀察位置，點擊或拖曳標記。<br />也可以用 Tab 選取、Enter 操作。</p>
+        </aside>
+      </div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
