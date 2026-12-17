@@ -43,6 +43,7 @@ a.quiet { color: inherit; text-decoration: none; }
 .story-card strong { color: var(--amber); margin-top: auto; }
 .story-art { display: grid; place-content: center; min-height: 144px; margin-bottom: 18px; background: radial-gradient(ellipse at 50% 40%, #556568, #161d20 74%); color: var(--amber); font: 72px Georgia, serif; }
 .temple-card .story-art { background: radial-gradient(ellipse at 50% 40%, #5e4d2a, #161d20 74%); }
+.library-card .story-art { background: radial-gradient(ellipse at 50% 40%, #536752, #161d20 74%); }
 #views button[aria-pressed='true'], #views button:hover, .quiet:hover { color: var(--amber); border-color: var(--amber); }
 .dossier { padding: 20px; }
 #status { line-height: 1.65; min-height: 4.9em; }

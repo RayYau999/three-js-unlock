@@ -1,0 +1,26 @@
+.library { width: min(1350px, 100%); }
+.library-room { position: relative; overflow: hidden; min-height: 340px; height: min(65vh, 680px); background: #10191a; border: 1px solid var(--line); }
+.library-room canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; outline-offset: -3px; }
+.library-room canvas:active { cursor: grabbing; }
+.library-room canvas[data-target='true'] { cursor: pointer; }
+.library-hud { position: absolute; z-index: 1; inset: 12px 12px auto; display: flex; justify-content: space-between; align-items: start; pointer-events: none; }
+.library-hud > *, .library-target, .library-status { background: #101619e8; border: 1px solid var(--line); padding: 6px 10px; }
+.library-hud button { pointer-events: auto; }
+.library-reticle { position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); color: #fff3d4; text-shadow: 0 0 4px #000; pointer-events: none; }
+.library-target, .library-status { position: absolute; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); width: max-content; margin: 0; pointer-events: none; }
+.library-target { top: calc(50% + 17px); color: var(--amber); font-size: .86rem; }
+.library-status { bottom: 14px; line-height: 1.55; }
+.library-bag { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-top: 0; background: #171f22; }
+.library-bag strong { color: var(--amber); }
+#library-inventory { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#library-inventory button[aria-pressed='true'] { background: #433c26; border-color: var(--amber); }
+.library-help { line-height: 1.6; color: var(--muted); font-size: .88rem; }
+#library-move { display: none; position: absolute; left: 10px; bottom: 10px; z-index: 2; grid-template-columns: repeat(3, 42px); gap: 3px; }
+#library-move button { min-height: 42px; background: #141d1ded; border: 1px solid #ffffff63; border-radius: 3px; touch-action: none; user-select: none; }
+#library-move button:first-child { grid-column: 2; }
+#library-move button:nth-child(2) { grid-column: 1; }
+@media (pointer: coarse), (max-width: 760px) {
+  #library-move { display: grid; }
+  .library-status { bottom: 110px; }
+  .library-target { top: calc(50% - 50px); }
+}

@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101619" />
+    <title>約會驚魂記：閉館之後 · 密室調查</title>
+  </head>
+  <body>
+    <main class="game library">
+      <header class="masthead">
+        <div>
+          <p class="eyebrow">CASE 027 / 第一人稱探索</p>
+          <h1>約會驚魂記：閉館之後</h1>
+        </div>
+        <div class="header-actions">
+          <a class="quiet" href="./">故事選單</a>
+          <button id="library-reset" class="quiet" type="button">重新開始</button>
+        </div>
+      </header>
+      <section id="library-room" class="library-room" aria-label="第一人稱圖書館">
+        <div class="library-hud"><span id="library-location">閱覽室</span><button id="library-hint" class="quiet" type="button">提示</button></div>
+        <div class="library-reticle" aria-hidden="true">+</div>
+        <p id="library-target" class="library-target" hidden></p>
+        <p id="library-status" role="status" class="library-status">你來圖書館赴約，卻只在閱覽桌上看到一張她留下的便條。</p>
+        <div id="library-move" aria-label="觸控移動">
+          <button type="button" data-move="KeyW" aria-label="向前">↑</button>
+          <button type="button" data-move="KeyA" aria-label="向左">←</button>
+          <button type="button" data-move="KeyS" aria-label="向後">↓</button>
+          <button type="button" data-move="KeyD" aria-label="向右">→</button>
+        </div>
+        <div id="library-ending" class="ending" hidden>
+          <p class="eyebrow">CASE 027 / 成功脫出</p>
+          <h2 tabindex="-1">她在雨棚下等你</h2>
+          <p>「我只是回來拿書，門就全鎖上了。」她把傘往你這邊一斜。「還來得及吃宵夜嗎？」</p>
+          <p><a class="quiet" href="./">返回故事選單</a></p>
+        </div>
+      </section>
+      <section class="library-bag" aria-label="背包">
+        <strong>背包</strong>
+        <div id="library-inventory"></div>
+      </section>
+      <p class="library-help" id="library-help">WASD 移動，拖曳場景轉頭（也可用方向鍵）。靠近後直接點物件，或對準物件按 E。選取背包道具後，再點要使用的物件。觸控可按住畫面內的箭頭移動。</p>
+    </main>
+    <script type="module" src="/src/library.js"></script>
+  </body>
+</html>
