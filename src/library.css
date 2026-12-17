@@ -15,6 +15,8 @@
 .library-bag { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-top: 0; background: #171f22; }
 .library-bag strong { color: var(--amber); }
 #library-inventory { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#library-inventory button { display: inline-flex; align-items: center; gap: 7px; }
+#library-inventory img { width: 29px; height: 29px; object-fit: contain; }
 #library-inventory button[aria-pressed='true'] { background: #433c26; border-color: var(--amber); }
 .library-help { line-height: 1.6; color: var(--muted); font-size: .88rem; }
 .library-inspect { width: min(94vw, 630px); max-height: 88vh; border: 1px solid #d5b986; background: #222c28; color: inherit; padding: 18px; }

@@ -14,3 +14,7 @@ npm run dev
 ```
 
 開啟終端機顯示的網址（預設 http://localhost:5173）。正式建置使用 `npm run build`，產物位於 `dist/`。3D 場景需支援 WebGL 2 的瀏覽器。
+
+## 圖書館道具
+
+`art/library-props.vox` 是可在 Froxel 編輯的道具原檔。修改後，以合併面、頂點顏色及每個物件各自成為網格的設定匯出至 `src/assets/library-props.glb`。遊戲依模型名稱配置位置，重新匯出時請保留名稱。背包縮圖位於 `public/library/`。

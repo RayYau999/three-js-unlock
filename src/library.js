@@ -86,7 +86,10 @@ function showInventory() {
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'quiet';
-    button.textContent = `${index + 1} · ${itemLabels[item]}`;
+    const icon = document.createElement('img');
+    icon.src = `${import.meta.env.BASE_URL}library/${item}.png`;
+    icon.alt = '';
+    button.append(icon, `${index + 1} · ${itemLabels[item]}`);
     button.setAttribute('aria-pressed', String(selected === item));
     button.addEventListener('click', () => select(item));
     return button;
@@ -341,14 +344,14 @@ function reset() {
   dirty = true;
 }
 
-try {
-  scene = createLibraryWorld(viewport);
-} catch (error) {
-  console.error(error);
-  report('無法啟動圖書館的 3D 場景。請使用支援 WebGL 2 的瀏覽器。');
-}
-
-if (scene) {
+async function start() {
+  try {
+    scene = await createLibraryWorld(viewport);
+  } catch (error) {
+    console.error(error);
+    report('無法載入圖書館的 3D 場景。請重新整理，並確認瀏覽器支援 WebGL 2。');
+    return;
+  }
   const { canvas } = scene;
   canvas.tabIndex = 0;
   canvas.setAttribute('aria-label', '圖書館 3D 場景');
@@ -445,3 +448,5 @@ if (scene) {
   }
   frame(previous);
 }
+
+start();

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import libraryProps from './assets/library-props.glb?url';
 
 export const initialPipes = [0, 1, 1, 0, 1, 2, 1, 0, 1];
 export const roomNames = ['閱覽室', '館藏庫', '裝訂室', '閉館控制室'];
@@ -10,7 +12,6 @@ export const photoSpot = { x: 1.55, z: 1.60, yaw: 0, pitch: 0 };
 const wood = '#62463a';
 const edge = '#896348';
 const brass = '#d7ac69';
-const green = '#395e55';
 const pipeTypes = ['line', 'line', 'bend', 'bend', 'line', 'bend', 'bend', 'line', 'line'];
 const directionSteps = [[-1, 0], [0, 1], [1, 0], [0, -1]];
 
@@ -49,24 +50,26 @@ function group(parent, position, target) {
   return object;
 }
 
-function plaque(parent, text, size, position, palette = ['#1b2b28', '#f7dca7']) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = Math.round(512 * size[1] / size[0]);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = palette[0];
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = palette[1];
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `bold ${Math.round(canvas.height * 0.55)}px system-ui, sans-serif`;
-  ctx.fillText(text, canvas.width / 2, canvas.height / 2, canvas.width * 0.91);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  const label = new THREE.Mesh(new THREE.PlaneGeometry(...size), new THREE.MeshBasicMaterial({ map: texture }));
-  label.position.set(...position);
-  parent.add(label);
-  return label;
+async function loadProps() {
+  const { scene } = await new GLTFLoader().loadAsync(libraryProps);
+  const assets = new Map();
+  scene.traverse((object) => {
+    if (!object.isMesh) return;
+    const geometry = object.geometry.clone();
+    geometry.computeBoundingBox();
+    const size = geometry.boundingBox.getSize(new THREE.Vector3());
+    geometry.center();
+    assets.set(object.name, { geometry, size, material: object.material });
+  });
+  return (parent, name, size, position) => {
+    const asset = assets.get(name);
+    const object = new THREE.Mesh(asset.geometry, asset.material);
+    object.name = name;
+    object.scale.set(size[0] / asset.size.x, size[1] / asset.size.y, size[2] / asset.size.z);
+    object.position.set(...position);
+    parent.add(object);
+    return object;
+  };
 }
 
 function furniture(world, x, z, width) {
@@ -91,25 +94,23 @@ function bookshelf(world, x, z) {
   return { x, z, width: 0.85, depth: 2.35 };
 }
 
-function doorway(world, z, id, label) {
+function doorway(world, z, id, prop) {
   for (const x of [-2.27, 2.27]) box(world, [2.67, 3.2, 0.17], [x, 1.6, z], '#52635d');
   box(world, [1.87, 0.58, 0.19], [0, 2.94, z], '#52635d');
-  plaque(world, label, [1.27, 0.29], [0, 2.86, z + 0.12]);
   const door = group(world, [0, 0, z], id);
-  box(door, [1.86, 2.65, 0.16], [0, 1.325, 0], green);
-  box(door, [1.52, 2.27, 0.04], [0, 1.34, 0.09], '#39514a');
-  box(door, [0.18, 0.09, 0.11], [0.70, 1.08, 0.15], brass);
+  prop(door, 'Door', [1.86, 2.65, 0.20], [0, 1.325, 0]);
+  const lamp = box(world, [0.34, 0.085, 0.08], [0, 2.80, z + 0.12], '#885543');
+  door.userData.indicator = lamp;
   return door;
 }
 
-function machine(world) {
+function machine(world, prop) {
   const unit = group(world, [-1.94, 1.38, -17.22], 'machine');
-  box(unit, [1.78, 1.57, 0.18], [0, 0, 0], '#203631');
-  plaque(unit, '自動歸架機 · 壓力循環', [1.54, 0.18], [0, 0.65, 0.101]);
+  prop(unit, 'Housing', [1.78, 1.57, 0.18], [0, 0, 0]);
   const tiles = Array.from({ length: 9 }, (_, index) => {
     const row = Math.floor(index / 3);
     const tile = group(unit, [(index % 3 - 1) * 0.35, (1 - row) * 0.35 - 0.06, 0.125], `pipe${index}`);
-    box(tile, [0.335, 0.335, 0.07], [0, 0, 0], '#55756a');
+    prop(tile, 'Tile', [0.335, 0.335, 0.07], [0, 0, 0]);
     const face = group(tile, [0, 0, 0.05]);
     const pipe = box(face, [0.065, pipeTypes[index] === 'line' ? 0.35 : 0.19, 0.045], [0, pipeTypes[index] === 'line' ? 0 : 0.075, 0], brass);
     if (pipeTypes[index] === 'bend') {
@@ -123,7 +124,7 @@ function machine(world) {
   const reliefOutlet = box(unit, [0.29, 0.08, 0.09], [0.66, -0.41, 0.15], '#4c91c5');
   const socket = group(unit, [0.68, -0.46, 0.11], 'socket');
   box(socket, [0.23, 0.21, 0.07], [0, 0, 0], '#141c19');
-  const inserted = box(socket, [0.12, 0.09, 0.09], [0, 0, 0.06], '#eee1be');
+  const inserted = prop(socket, 'Fuse', [0.12, 0.09, 0.09], [0, 0, 0.06]);
   return (state) => {
     const { pressure, relief, pressureTiles, returnTiles } = routes(state.pipes);
     tiles.forEach(({ face, material }, index) => {
@@ -138,7 +139,8 @@ function machine(world) {
   };
 }
 
-export function createLibraryWorld(viewport) {
+export async function createLibraryWorld(viewport) {
+  const prop = await loadProps();
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   viewport.prepend(renderer.domElement);
@@ -164,71 +166,74 @@ export function createLibraryWorld(viewport) {
     box(world, [1.75, 0.014, length], [0, 0.005, z], ['#633e3b', '#31544b', '#5a563d', '#474a59', '#51586a'][index]);
     for (const x of [-0.89, 0.89]) box(world, [0.045, 0.017, length], [x, 0.007, z], '#967753');
   }
-  const doors = [doorway(world, partitions[0], 'index', '館 藏 庫'), doorway(world, partitions[1], 'scannerDoor', '裝 訂 室'), doorway(world, partitions[2], 'controlDoor', '閉館控制室')];
-  const gate = doorway(world, -22.63, 'gate', '配重保護閘');
-  const exitDoor = doorway(world, exitZ, 'exit', '緊急出口');
-  const latch = panel('insideLatch', '內扣', [0.59, 1.23, exitZ - 0.19], [0.32, 0.24]);
+  const doors = [doorway(world, partitions[0], 'index', prop), doorway(world, partitions[1], 'scannerDoor', prop), doorway(world, partitions[2], 'controlDoor', prop)];
+  const gate = doorway(world, -22.63, 'gate', prop);
+  const exitDoor = doorway(world, exitZ, 'exit', prop);
+  const latch = mount('insideLatch', 'Latch', [0.59, 1.23, exitZ - 0.19], [0.32, 0.24, 0.16]);
   latch.rotation.y = Math.PI;
-  const brace = panel('brace', '彈簧支架', [0.72, 0.52, exitZ + 0.15], [0.31, 0.16]);
-  const backBrace = panel('brace', '支架背面', [0.72, 0.52, exitZ - 0.15], [0.31, 0.16]);
+  const brace = mount('brace', 'Brace', [0.72, 0.52, exitZ + 0.15], [0.31, 0.22, 0.15]);
+  const backBrace = mount('brace', 'Brace', [0.72, 0.52, exitZ - 0.15], [0.31, 0.22, 0.15]);
   backBrace.rotation.y = Math.PI;
-  const bracedBar = box(world, [0.085, 0.72, 0.09], [0.68, 0.52, exitZ], brass);
+  const bracedBar = prop(world, 'Prybar', [0.21, 0.84, 0.11], [0.72, 0.52, exitZ]);
+  bracedBar.rotation.z = -0.15;
 
-  function panel(id, label, position, size = [0.56, 0.31], color = wood) {
+  function mount(id, model, position, size) {
     const object = group(world, position, id);
-    box(object, [...size, 0.10], [0, 0, 0], color);
-    plaque(object, label, [size[0] * 0.92, size[1] * 0.83], [0, 0, 0.053]);
+    prop(object, model, size, [0, 0, 0]);
     return object;
   }
 
   colliders.push(bookshelf(world, -3.19, -0.65), bookshelf(world, -3.19, -5.0), bookshelf(world, 3.19, -13.1));
-  colliders.push(furniture(world, -1.65, 0.68, 1.58), furniture(world, -1.60, -13.76, 1.52));
-  panel('editions', '《閉館誌》兩版本', [-1.85, 1.01, 0.63], [0.64, 0.23]);
-  panel('errata', '手寫勘誤', [-1.29, 1.01, 0.69], [0.39, 0.23]);
-  panel('box', '失 物 箱', [-2.30, 0.38, -1.82], [0.73, 0.55]);
-  panel('photo', '芮留下的照片', [2.41, 1.15, 0.1]);
-  panel('index', '透明卡索引', [-0.69, 1.2, -3.28], [0.42, 0.27]);
-  const recess = panel('cardB', '藏卡壁龕', [1.55, 1.50, -3.36], [0.56, 0.44]);
+  colliders.push(furniture(world, -1.65, 0.68, 1.58), furniture(world, -1.60, -13.76, 1.52), furniture(world, 2.56, -0.23, 1.10));
+  const books = mount('editions', 'Folios', [-1.85, 0.97, 0.63], [0.64, 0.14, 0.38]);
+  books.rotation.x = 0.13;
+  const errata = mount('errata', 'Errata', [-1.27, 0.95, 0.69], [0.38, 0.07, 0.28]);
+  errata.rotation.y = -0.22;
+  mount('box', 'Trunk', [-2.30, 0.30, -1.82], [0.73, 0.60, 0.49]);
+  mount('photo', 'Photo', [2.41, 1.07, 0.1], [0.54, 0.39, 0.09]).rotation.x = -0.22;
+  mount('index', 'Tray', [-0.69, 1.2, -3.28], [0.42, 0.41, 0.16]);
+  mount(null, 'Recess', [1.55, 1.50, -3.41], [0.67, 0.52, 0.10]);
+  const recess = mount('cardB', 'CardB', [1.55, 1.50, -3.30], [0.40, 0.25, 0.08]);
   box(world, [0.17, 2.24, 0.23], [0.98, 1.17, -3.32], '#a98b63');
   box(world, [0.17, 2.24, 0.23], [2.12, 1.17, -3.32], '#a98b63');
   const spot = box(world, [0.39, 0.026, 0.39], [photoSpot.x, 0.022, photoSpot.z], brass);
   spot.rotation.y = Math.PI / 4;
   const rack = group(world, [1.55, 0, -2.91], 'rack');
-  box(rack, [1.16, 2.17, 0.37], [0, 1.12, 0], green);
-  for (const y of [0.55, 1.14, 1.71]) box(rack, [1.22, 0.075, 0.43], [0, y, 0.04], edge);
-  plaque(rack, '活動架 · 卸重後再推', [1.07, 0.19], [0, 2.04, 0.197]);
+  prop(rack, 'Rack', [1.22, 2.18, 0.46], [0, 1.10, 0]);
   const volumes = [-0.28, 0.26].map((x, index) => {
     const book = group(rack, [x, 1.39, 0.196], `volume${index}`);
-    box(book, [0.24, 0.43, 0.23], [0, 0, 0], index ? '#b67552' : '#9d4c47');
-    plaque(book, index ? '下' : '上', [0.19, 0.26], [0, 0, 0.117]);
+    prop(book, index ? 'HeavyBlue' : 'HeavyRed', [0.25, 0.43, 0.23], [0, 0, 0]);
     return book;
   });
 
-  panel('drawers', 'A · B · C · D  抽屜', [-1.69, 1.16, -5.73], [1.19, 0.53]);
-  panel('tester', '試鎖片校正座', [-2.29, 1.14, -5.07]);
-  panel('cabinet', '維 修 櫃', [1.83, 1.36, -5.68], [0.83, 0.98], green);
-  const mirror = panel('mirror', '鏡片', [1.66, 0.83, -5.58], [0.28, 0.23]);
-  const bar = panel('bar', '撬桿', [2.02, 0.87, -5.58], [0.15, 0.36]);
+  colliders.push(furniture(world, -1.69, -5.98, 1.38), furniture(world, 1.83, -5.95, 1.22));
+  mount('drawers', 'Drawers', [-1.69, 1.16, -5.73], [1.19, 0.60, 0.42]);
+  mount('tester', 'Tester', [-2.29, 1.03, -5.07], [0.41, 0.33, 0.27]);
+  const cabinet = mount('cabinet', 'Cabinet', [1.83, 1.36, -5.68], [0.83, 0.98, 0.32]);
+  const openCabinet = mount('cabinet', 'OpenCabinet', [1.83, 1.36, -5.68], [0.83, 0.98, 0.32]);
+  const mirror = mount('mirror', 'Mirror', [1.65, 0.94, -5.46], [0.26, 0.23, 0.11]);
+  const bar = mount('bar', 'Prybar', [2.02, 1.01, -5.46], [0.17, 0.35, 0.09]);
   const cart = group(world, [1.72, 0, -6.79], 'cart');
-  box(cart, [0.71, 0.8, 0.55], [0, 0.47, 0], green);
-  plaque(cart, '推 車', [0.43, 0.25], [0, 0.60, 0.282]);
+  prop(cart, 'Cart', [0.71, 0.86, 0.55], [0, 0.43, 0]);
   box(world, [1.40, 0.016, 0.55], [2.28, 0.014, -6.79], '#a48c54');
   const beam = box(world, [7.10, 0.035, 0.035], [0, 0.62, beamZ], '#fc735b');
   beam.material.emissive.set('#e93322');
   const reflected = box(world, [4.8, 0.024, 0.024], [0, 1.13, beamZ + 0.31], '#63b4ce');
   reflected.material.emissive.set('#2a777e');
-  panel('mirrorMount', '藍光反射座', [-2.40, 1.13, beamZ + 0.31]);
-  panel('scanner', '紅：警報／藍：開門', [2.60, 1.19, beamZ + 0.22], [0.85, 0.34]);
+  mount('mirrorMount', 'Mount', [-2.40, 1.03, beamZ + 0.31], [0.53, 0.44, 0.30]);
+  const insertedMirror = mount('mirrorMount', 'Mirror', [-2.42, 1.29, beamZ + 0.39], [0.26, 0.24, 0.09]);
+  mount('scanner', 'Scanner', [2.60, 1.19, beamZ + 0.22], [0.74, 0.37, 0.26]);
 
-  panel('press', '手壓印刷機', [-1.60, 1.10, -13.79], [0.97, 0.49]);
-  panel('fuseBox', '保險絲盒', [2.04, 1.07, -14.08], [0.70, 0.51]);
-  const fuse = panel('fuse', '陶瓷保險絲', [2.04, 1.46, -14.04], [0.38, 0.17]);
-  const updateMachine = machine(world);
-  panel('records', '門禁／錄音紀錄', [-1.74, 1.34, -19.9], [0.97, 0.55]);
-  panel('backup', '電子備援鎖', [1.72, 1.19, -21.72], [0.54, 0.32]);
-  panel('scale', '配重控制台', [-1.75, 1.19, -21.72], [0.83, 0.34]);
+  mount('press', 'Press', [-1.60, 1.17, -13.79], [0.97, 0.58, 0.55]);
+  mount('fuseBox', 'FuseBox', [2.04, 1.13, -14.08], [0.70, 0.51, 0.28]);
+  const fuse = mount('fuse', 'Fuse', [2.04, 1.46, -14.04], [0.38, 0.15, 0.15]);
+  const updateMachine = machine(world, prop);
+  colliders.push(furniture(world, -1.74, -20.12, 1.32), furniture(world, -1.75, -21.95, 1.08));
+  mount('records', 'Recorder', [-1.74, 1.16, -19.9], [0.88, 0.53, 0.32]);
+  mount('backup', 'Keypad', [1.72, 1.19, -21.72], [0.39, 0.51, 0.19]);
+  mount('scale', 'Console', [-1.75, 1.19, -21.72], [0.83, 0.43, 0.26]);
   const trays = [-1.75, 1.72].map((x) => box(world, [0.88, 0.06, 0.72], [x, 0.06, -22.10], '#706d5a'));
-  const scaleCrate = box(world, [0.48, 0.29, 0.47], [-1.75, 0.23, -22.10], wood);
+  const scaleCrate = prop(world, 'Crate', [0.48, 0.29, 0.47], [-1.75, 0.23, -22.10]);
   const weights = ['#b26849', '#c5ad7f', '#5192b0'].map((color, index) => box(world, [0.21, index === 1 ? 0.14 : 0.26, 0.24], [0, 0, 0], color));
   const weightPlaces = [[-1.75, 0.51, -22.10], [1.72, 0.24, -22.10], [-2.57, 0.35, -21.51], [0.68, 0.32, -22.64]];
   box(world, [0.30, 0.22, 0.36], [-2.57, 0.11, -21.51], wood);
@@ -300,12 +305,18 @@ export function createLibraryWorld(viewport) {
       rack.position.x = state.rack ? 2.90 : 1.55;
       volumes[0].visible = !state.volume0;
       volumes[1].visible = !state.volume1;
+      cabinet.visible = !state.cabinet;
+      openCabinet.visible = state.cabinet;
       mirror.visible = state.cabinet && !state.mirror;
       bar.visible = state.cabinet && !state.bar;
       cart.position.x = state.cart ? 2.82 : 1.72;
       fuse.visible = state.fuseBox && !state.fuse;
       beam.visible = !state.cart;
       reflected.visible = state.mounted;
+      insertedMirror.visible = state.mounted;
+      [...doors, gate, exitDoor].forEach((door) => {
+        door.userData.indicator.material.emissive.set(door.position.x ? '#39846b' : '#4e251c');
+      });
       trays.forEach((tray) => tray.material.emissive.set(state.weightGate ? '#28664c' : balance.armed ? '#6d571f' : '#000000'));
       scaleCrate.visible = state.weightGate || balance.boxPlaced;
       const positions = state.weightGate ? [3, 0, 1] : balance.locations;
