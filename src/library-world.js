@@ -1,33 +1,37 @@
 import * as THREE from 'three';
 
-export const initialPipes = [1, 0, 0, 0, 0, 1, 1, 0, 2];
-export const latchSymbols = ['☀', '☾', '★'];
-export const roomNames = ['閱覽室', '館藏庫', '裝訂室'];
-export const partitions = [-3.5, -10.5];
+export const initialPipes = [0, 1, 1, 0, 1, 2, 1, 0, 1];
+export const roomNames = ['閱覽室', '館藏庫', '裝訂室', '閉館控制室'];
+export const partitions = [-3.5, -10.5, -17.5];
 export const beamZ = -7.55;
+export const exitZ = -24.48;
+export const photoSpot = { x: 1.55, z: 1.60, yaw: 0, pitch: 0 };
 
 const wood = '#62463a';
 const edge = '#896348';
 const brass = '#d7ac69';
 const green = '#395e55';
-const pipeTypes = ['bend', 'bend', 'line', 'line', 'bend', 'bend', 'bend', 'line', 'bend'];
+const pipeTypes = ['line', 'line', 'bend', 'bend', 'line', 'bend', 'bend', 'line', 'line'];
 const directionSteps = [[-1, 0], [0, 1], [1, 0], [0, -1]];
 
 export function routes(pipes) {
   const ports = pipes.map((rotation, index) => (pipeTypes[index] === 'line' ? [0, 2] : [0, 1]).map((port) => (port + rotation) % 4));
-  const lit = new Set();
-  function trace(index, entry) {
+  function trace(index, entry, outlet, lit) {
     if (!ports[index].includes(entry) || lit.has(index)) return false;
     lit.add(index);
     const exit = ports[index].find((port) => port !== entry);
     const [dy, dx] = directionSteps[exit];
     const row = Math.floor(index / 3) + dy;
     const column = index % 3 + dx;
-    if (row === 0 && column === 3) return true;
+    if (column === 3) return row === outlet;
     if (row < 0 || row > 2 || column < 0 || column > 2) return false;
-    return trace(row * 3 + column, (exit + 2) % 4);
+    return trace(row * 3 + column, (exit + 2) % 4, outlet, lit);
   }
-  return { complete: trace(3, 3), lit };
+  const pressureTiles = new Set();
+  const returnTiles = new Set();
+  const pressure = trace(0, 3, 1, pressureTiles);
+  const relief = trace(3, 3, 2, returnTiles);
+  return { pressure, relief, pressureTiles, returnTiles };
 }
 
 function box(parent, size, position, color) {
@@ -99,7 +103,7 @@ function doorway(world, z, id, label) {
 }
 
 function machine(world) {
-  const unit = group(world, [-1.94, 1.38, -10.22], 'machine');
+  const unit = group(world, [-1.94, 1.38, -17.22], 'machine');
   box(unit, [1.78, 1.57, 0.18], [0, 0, 0], '#203631');
   plaque(unit, '自動歸架機 · 壓力循環', [1.54, 0.18], [0, 0.65, 0.101]);
   const tiles = Array.from({ length: 9 }, (_, index) => {
@@ -113,19 +117,23 @@ function machine(world) {
     }
     return { face, material: pipe.material };
   });
-  const inlet = box(unit, [0.29, 0.08, 0.09], [-0.66, -0.06, 0.15], '#cb774c');
-  const outlet = box(unit, [0.29, 0.08, 0.09], [0.66, 0.29, 0.15], '#997b42');
+  const pressureInlet = box(unit, [0.29, 0.08, 0.09], [-0.66, 0.29, 0.15], '#cb774c');
+  const reliefInlet = box(unit, [0.29, 0.08, 0.09], [-0.66, -0.06, 0.15], '#4c91c5');
+  const pressureOutlet = box(unit, [0.29, 0.08, 0.09], [0.66, -0.06, 0.15], '#cb774c');
+  const reliefOutlet = box(unit, [0.29, 0.08, 0.09], [0.66, -0.41, 0.15], '#4c91c5');
   const socket = group(unit, [0.68, -0.46, 0.11], 'socket');
   box(socket, [0.23, 0.21, 0.07], [0, 0, 0], '#141c19');
   const inserted = box(socket, [0.12, 0.09, 0.09], [0, 0, 0.06], '#eee1be');
   return (state) => {
-    const { lit } = routes(state.pipes);
+    const { pressure, relief, pressureTiles, returnTiles } = routes(state.pipes);
     tiles.forEach(({ face, material }, index) => {
       face.rotation.z = -state.pipes[index] * Math.PI / 2;
-      material.emissive.set(state.powered && lit.has(index) ? '#218366' : '#000000');
+      material.emissive.set(!state.powered ? '#000000' : pressureTiles.has(index) ? '#aa5331' : returnTiles.has(index) ? '#3180b2' : '#000000');
     });
-    inlet.material.emissive.set(state.powered ? '#aa5331' : '#000000');
-    outlet.material.emissive.set(state.archiveDoor ? '#42a777' : '#000000');
+    pressureInlet.material.emissive.set(state.powered ? '#aa5331' : '#000000');
+    reliefInlet.material.emissive.set(state.powered ? '#3180b2' : '#000000');
+    pressureOutlet.material.emissive.set(state.powered && pressure ? '#aa5331' : '#000000');
+    reliefOutlet.material.emissive.set(state.powered && relief ? '#3180b2' : '#000000');
     inserted.visible = state.powered;
   };
 }
@@ -142,81 +150,97 @@ export function createLibraryWorld(viewport) {
   camera.rotation.order = 'YXZ';
   const colliders = [];
 
-  box(world, [7.28, 0.13, 21.3], [0, -0.07, -7], '#4c4a3e');
-  box(world, [7.28, 0.12, 21.3], [0, 3.26, -7], '#424d44');
+  box(world, [7.28, 0.13, 31], [0, -0.07, -12], '#4c4a3e');
+  box(world, [7.28, 0.12, 31], [0, 3.26, -12], '#424d44');
   box(world, [7.28, 3.3, 0.15], [0, 1.65, 3.5], '#556f65');
-  for (const x of [-3.62, 3.62]) box(world, [0.15, 3.3, 21.25], [x, 1.65, -7], '#556f65');
-  for (const [index, z] of [0, -7, -14].entries()) {
+  box(world, [7.28, 3.3, 0.15], [0, 1.65, -27.5], '#556f65');
+  for (const x of [-3.62, 3.62]) box(world, [0.15, 3.3, 31], [x, 1.65, -12], '#556f65');
+  for (const [index, z] of [0, -7, -14, -21, -25.9].entries()) {
     const lamp = new THREE.PointLight(index === 1 ? '#c1e9d8' : '#ffd69a', 18, 13);
     lamp.position.set(0, 2.85, z);
     world.add(lamp);
     box(world, [1.28, 0.07, 0.56], [0, 3.17, z], '#d6c28e').material.emissive.set('#876d43');
-    box(world, [1.75, 0.014, 6.5], [0, 0.005, z], ['#633e3b', '#31544b', '#5a563d'][index]);
-    for (const x of [-0.89, 0.89]) box(world, [0.045, 0.017, 6.5], [x, 0.007, z], '#967753');
+    const length = index === 4 ? 2.7 : 6.5;
+    box(world, [1.75, 0.014, length], [0, 0.005, z], ['#633e3b', '#31544b', '#5a563d', '#474a59', '#51586a'][index]);
+    for (const x of [-0.89, 0.89]) box(world, [0.045, 0.017, length], [x, 0.007, z], '#967753');
   }
-  const staffDoor = doorway(world, partitions[0], 'staffDoor', '館 藏 庫');
-  const archiveDoor = doorway(world, partitions[1], 'archiveDoor', '裝 訂 室');
-  const exitDoor = doorway(world, -17.48, 'exit', '緊 急 出 口');
+  const doors = [doorway(world, partitions[0], 'index', '館 藏 庫'), doorway(world, partitions[1], 'scannerDoor', '裝 訂 室'), doorway(world, partitions[2], 'controlDoor', '閉館控制室')];
+  const gate = doorway(world, -22.63, 'gate', '配重保護閘');
+  const exitDoor = doorway(world, exitZ, 'exit', '緊急出口');
+  const latch = panel('insideLatch', '內扣', [0.59, 1.23, exitZ - 0.19], [0.32, 0.24]);
+  latch.rotation.y = Math.PI;
+  const brace = panel('brace', '彈簧支架', [0.72, 0.52, exitZ + 0.15], [0.31, 0.16]);
+  const backBrace = panel('brace', '支架背面', [0.72, 0.52, exitZ - 0.15], [0.31, 0.16]);
+  backBrace.rotation.y = Math.PI;
+  const bracedBar = box(world, [0.085, 0.72, 0.09], [0.68, 0.52, exitZ], brass);
 
-  colliders.push(bookshelf(world, 3.19, -0.55), bookshelf(world, -3.19, -4.95), bookshelf(world, 3.19, -13.1));
-  colliders.push(furniture(world, -1.56, 0.51, 1.27), furniture(world, 1.93, -5.51, 1.3));
-  const book = group(world, [-1.56, 0.88, 0.52], 'book');
-  box(book, [0.63, 0.09, 0.48], [0, 0.025, 0], '#794b46');
-  const cover = group(book, [-0.31, 0.08, 0]);
-  box(cover, [0.62, 0.035, 0.48], [0.31, 0, 0], '#a66254');
-  const bookLabel = plaque(cover, '失物簿', [0.45, 0.23], [0.32, 0.019, 0.02]);
-  bookLabel.rotation.x = -Math.PI / 2;
-  const key = group(world, [-1.51, 1.001, 0.52], 'key');
-  box(key, [0.26, 0.045, 0.07], [0.07, 0, 0], brass);
-  box(key, [0.10, 0.048, 0.13], [-0.078, 0, 0], brass);
-  box(key, [0.058, 0.045, 0.12], [0.15, 0, -0.03], brass);
-  const message = group(world, [-1.44, 1.08, 0.11], 'message');
-  box(message, [0.41, 0.25, 0.033], [0, 0, 0], '#f0d7a2');
-  plaque(message, '給你', [0.27, 0.12], [0, 0.02, 0.019], ['#f0d7a2', '#4b3830']);
+  function panel(id, label, position, size = [0.56, 0.31], color = wood) {
+    const object = group(world, position, id);
+    box(object, [...size, 0.10], [0, 0, 0], color);
+    plaque(object, label, [size[0] * 0.92, size[1] * 0.83], [0, 0, 0.053]);
+    return object;
+  }
 
-  const hammer = group(world, [1.95, 0.96, -5.51], 'hammer');
-  box(hammer, [0.07, 0.075, 0.39], [0, 0, 0.06], '#c1814d');
-  box(hammer, [0.26, 0.14, 0.16], [0, 0.03, -0.14], '#8eaba8');
-  const crate = group(world, [-1.54, 0, -5.88], 'crate');
-  colliders.push({ x: -1.54, z: -5.88, width: 0.75, depth: 0.61 });
-  box(crate, [0.75, 0.48, 0.61], [0, 0.24, 0], wood);
-  const lid = group(crate, [0, 0.49, -0.30]);
-  box(lid, [0.82, 0.085, 0.64], [0, 0, 0.31], edge);
-  box(lid, [0.12, 0.17, 0.05], [0.04, -0.07, 0.65], '#9b8b69');
-  const fuse = group(world, [-1.48, 0.56, -5.82], 'fuse');
-  box(fuse, [0.27, 0.11, 0.13], [0, 0, 0], '#f1deb2');
-  for (const x of [-0.135, 0.135]) box(fuse, [0.047, 0.12, 0.15], [x, 0, 0], brass);
+  colliders.push(bookshelf(world, -3.19, -0.65), bookshelf(world, -3.19, -5.0), bookshelf(world, 3.19, -13.1));
+  colliders.push(furniture(world, -1.65, 0.68, 1.58), furniture(world, -1.60, -13.76, 1.52));
+  panel('editions', '《閉館誌》兩版本', [-1.85, 1.01, 0.63], [0.64, 0.23]);
+  panel('errata', '手寫勘誤', [-1.29, 1.01, 0.69], [0.39, 0.23]);
+  panel('box', '失 物 箱', [-2.30, 0.38, -1.82], [0.73, 0.55]);
+  panel('photo', '芮留下的照片', [2.41, 1.15, 0.1]);
+  panel('index', '透明卡索引', [-0.69, 1.2, -3.28], [0.42, 0.27]);
+  const recess = panel('cardB', '藏卡壁龕', [1.55, 1.50, -3.36], [0.56, 0.44]);
+  box(world, [0.17, 2.24, 0.23], [0.98, 1.17, -3.32], '#a98b63');
+  box(world, [0.17, 2.24, 0.23], [2.12, 1.17, -3.32], '#a98b63');
+  const spot = box(world, [0.39, 0.026, 0.39], [photoSpot.x, 0.022, photoSpot.z], brass);
+  spot.rotation.y = Math.PI / 4;
+  const rack = group(world, [1.55, 0, -2.91], 'rack');
+  box(rack, [1.16, 2.17, 0.37], [0, 1.12, 0], green);
+  for (const y of [0.55, 1.14, 1.71]) box(rack, [1.22, 0.075, 0.43], [0, y, 0.04], edge);
+  plaque(rack, '活動架 · 卸重後再推', [1.07, 0.19], [0, 2.04, 0.197]);
+  const volumes = [-0.28, 0.26].map((x, index) => {
+    const book = group(rack, [x, 1.39, 0.196], `volume${index}`);
+    box(book, [0.24, 0.43, 0.23], [0, 0, 0], index ? '#b67552' : '#9d4c47');
+    plaque(book, index ? '下' : '上', [0.19, 0.26], [0, 0, 0.117]);
+    return book;
+  });
 
+  panel('drawers', 'A · B · C · D  抽屜', [-1.69, 1.16, -5.73], [1.19, 0.53]);
+  panel('tester', '試鎖片校正座', [-2.29, 1.14, -5.07]);
+  panel('cabinet', '維 修 櫃', [1.83, 1.36, -5.68], [0.83, 0.98], green);
+  const mirror = panel('mirror', '鏡片', [1.66, 0.83, -5.58], [0.28, 0.23]);
+  const bar = panel('bar', '撬桿', [2.02, 0.87, -5.58], [0.15, 0.36]);
+  const cart = group(world, [1.72, 0, -6.79], 'cart');
+  box(cart, [0.71, 0.8, 0.55], [0, 0.47, 0], green);
+  plaque(cart, '推 車', [0.43, 0.25], [0, 0.60, 0.282]);
+  box(world, [1.40, 0.016, 0.55], [2.28, 0.014, -6.79], '#a48c54');
   const beam = box(world, [7.10, 0.035, 0.035], [0, 0.62, beamZ], '#fc735b');
   beam.material.emissive.set('#e93322');
-  const safety = group(world, [-2.51, 1.25, beamZ + 0.32], 'safety');
-  box(safety, [0.29, 0.37, 0.15], [0, 0, 0], '#383d37');
-  const safetyHandle = box(safety, [0.12, 0.27, 0.12], [0, 0.025, 0.11], '#d1624f');
-  plaque(safety, '光柵 / 手動解除', [0.67, 0.15], [0, 0.30, 0.10]);
-  box(world, [0.13, 1.13, 0.16], [-2.51, 0.57, beamZ + 0.32], green);
-  const updateMachine = machine(world);
+  const reflected = box(world, [4.8, 0.024, 0.024], [0, 1.13, beamZ + 0.31], '#63b4ce');
+  reflected.material.emissive.set('#2a777e');
+  panel('mirrorMount', '藍光反射座', [-2.40, 1.13, beamZ + 0.31]);
+  panel('scanner', '紅：警報／藍：開門', [2.60, 1.19, beamZ + 0.22], [0.85, 0.34]);
 
-  const bellows = group(world, [-1.65, 0.85, -15.68], 'bellows');
-  colliders.push(furniture(world, -1.64, -15.73, 1.05));
-  box(bellows, [0.64, 0.075, 0.39], [0, 0.02, 0], edge);
-  const bladder = box(bellows, [0.49, 0.22, 0.34], [0, 0.14, 0], '#825348');
-  const plunger = box(bellows, [0.62, 0.066, 0.40], [0, 0.28, 0.01], edge);
-  box(bellows, [0.13, 0.12, 0.29], [0.05, 0.10, -0.22], brass);
-  const dust = group(world, [-1.66, 1.59, -16.38], 'dust');
-  box(dust, [1.05, 0.52, 0.14], [0, 0, 0], wood);
-  const diagram = plaque(dust, '☾  →  ★  →  ☀', [0.92, 0.38], [0, 0, 0.085]);
-  const coverDust = plaque(dust, '·· ·· ···', [0.92, 0.38], [0, 0, 0.095], ['#716b5d', '#a39c8b']);
-  const latches = latchSymbols.map((symbol, index) => {
-    const lever = group(world, [1.40 + index * 0.46, 1.22, -17.29], `latch${index}`);
-    box(lever, [0.32, 0.55, 0.15], [0, 0.05, 0], '#464235');
-    plaque(lever, symbol, [0.26, 0.20], [0, 0.19, 0.087]);
-    return box(lever, [0.092, 0.22, 0.12], [0, -0.10, 0.105], brass);
-  });
+  panel('press', '手壓印刷機', [-1.60, 1.10, -13.79], [0.97, 0.49]);
+  panel('fuseBox', '保險絲盒', [2.04, 1.07, -14.08], [0.70, 0.51]);
+  const fuse = panel('fuse', '陶瓷保險絲', [2.04, 1.46, -14.04], [0.38, 0.17]);
+  const updateMachine = machine(world);
+  panel('records', '門禁／錄音紀錄', [-1.74, 1.34, -19.9], [0.97, 0.55]);
+  panel('backup', '電子備援鎖', [1.72, 1.19, -21.72], [0.54, 0.32]);
+  panel('scale', '配重控制台', [-1.75, 1.19, -21.72], [0.83, 0.34]);
+  const trays = [-1.75, 1.72].map((x) => box(world, [0.88, 0.06, 0.72], [x, 0.06, -22.10], '#706d5a'));
+  const scaleCrate = box(world, [0.48, 0.29, 0.47], [-1.75, 0.23, -22.10], wood);
+  const weights = ['#b26849', '#c5ad7f', '#5192b0'].map((color, index) => box(world, [0.21, index === 1 ? 0.14 : 0.26, 0.24], [0, 0, 0], color));
+  const weightPlaces = [[-1.75, 0.51, -22.10], [1.72, 0.24, -22.10], [-2.57, 0.35, -21.51], [0.68, 0.32, -22.64]];
+  box(world, [0.30, 0.22, 0.36], [-2.57, 0.11, -21.51], wood);
 
   function blocked(x, z, state) {
     const radius = 0.23;
-    if (Math.abs(x) > 3.48 - radius || z > 3.40 - radius || z < -17.35 + radius) return true;
-    if (partitions.some((wall, index) => Math.abs(z - wall) < radius + 0.10 && (Math.abs(x) > 0.92 - radius || !state[index ? 'archiveDoor' : 'staffDoor']))) return true;
+    if (Math.abs(x) > 3.48 - radius || z > 3.40 - radius || z < -27.36 + radius) return true;
+    const walls = [...partitions, -22.63, exitZ];
+    const open = [state.staffDoor, state.archiveDoor, state.controlDoor, state.weightGate, state.braced || state.exitLatch];
+    if (walls.some((wall, index) => Math.abs(z - wall) < radius + 0.10 && (Math.abs(x) > 0.92 - radius || !open[index]))) return true;
+    if (Math.abs(x - (state.rack ? 2.90 : 1.55)) < 0.60 + radius && Math.abs(z + 2.91) < 0.23 + radius) return true;
+    if (Math.abs(x - (state.cart ? 2.82 : 1.72)) < 0.36 + radius && Math.abs(z + 6.79) < 0.28 + radius) return true;
     return colliders.some((object) => Math.abs(object.x - x) < object.width / 2 + radius && Math.abs(object.z - z) < object.depth / 2 + radius);
   }
 
@@ -255,26 +279,45 @@ export function createLibraryWorld(viewport) {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
     },
-    update(state, pumps, latchProgress, now) {
-      staffDoor.position.x = state.staffDoor ? 1.90 : 0;
-      archiveDoor.position.x = state.archiveDoor ? 1.90 : 0;
-      exitDoor.position.x = state.escaped ? 1.90 : 0;
-      cover.rotation.z = state.book ? 2.1 : 0;
-      key.visible = state.book && !state.key;
-      hammer.visible = !state.hammer;
-      lid.rotation.x = state.crate ? -1.65 : 0;
-      fuse.visible = state.crate && !state.fuse;
-      beam.visible = !state.beamOff;
-      safetyHandle.rotation.z = state.beamOff ? 1.3 : 0;
+    photo() {
+      const historical = camera.clone();
+      historical.position.set(photoSpot.x, 1.56, photoSpot.z);
+      historical.rotation.set(0, 0, 0);
+      rack.visible = false;
+      renderer.render(world, historical);
+      const image = renderer.domElement.toDataURL();
+      rack.visible = true;
+      return image;
+    },
+    update(state, balance) {
+      [state.staffDoor, state.archiveDoor, state.controlDoor].forEach((open, index) => { doors[index].position.x = open ? 1.90 : 0; });
+      gate.position.x = state.weightGate ? 1.90 : 0;
+      exitDoor.position.x = state.braced || state.exitLatch ? 1.90 : 0;
+      bracedBar.visible = state.braced;
+      brace.visible = state.backup;
+      backBrace.visible = state.braced;
+      recess.visible = !state.cardB;
+      rack.position.x = state.rack ? 2.90 : 1.55;
+      volumes[0].visible = !state.volume0;
+      volumes[1].visible = !state.volume1;
+      mirror.visible = state.cabinet && !state.mirror;
+      bar.visible = state.cabinet && !state.bar;
+      cart.position.x = state.cart ? 2.82 : 1.72;
+      fuse.visible = state.fuseBox && !state.fuse;
+      beam.visible = !state.cart;
+      reflected.visible = state.mounted;
+      trays.forEach((tray) => tray.material.emissive.set(state.weightGate ? '#28664c' : balance.armed ? '#6d571f' : '#000000'));
+      scaleCrate.visible = state.weightGate || balance.boxPlaced;
+      const positions = state.weightGate ? [3, 0, 1] : balance.locations;
+      weights.forEach((weight, index) => {
+        const location = positions[index];
+        weight.visible = location !== -1;
+        if (weight.visible) {
+          const [x, y, z] = weightPlaces[location];
+          weight.position.set(x + (location === 3 ? 0 : (index - 1) * 0.24), y, z);
+        }
+      });
       updateMachine(state);
-      const press = Math.max(0, 1 - (performance.now() - now) / 280);
-      bladder.scale.y = 1 - press * 0.61;
-      plunger.position.y = 0.28 - press * 0.14;
-      coverDust.visible = !state.diagram;
-      diagram.visible = state.diagram;
-      coverDust.material.opacity = 1 - pumps * 0.14;
-      coverDust.material.transparent = true;
-      latches.forEach((lever, index) => { lever.rotation.z = state.exitReady || latchProgress.includes(index) ? 1.2 : 0; });
       renderer.render(world, camera);
     },
   };

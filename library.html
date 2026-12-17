@@ -21,8 +21,9 @@
       <section id="library-room" class="library-room" aria-label="第一人稱圖書館">
         <div class="library-hud"><span id="library-location">閱覽室</span><button id="library-hint" class="quiet" type="button">提示</button></div>
         <div class="library-reticle" aria-hidden="true">+</div>
+        <img id="library-photo" class="library-photo" alt="舊照片：兩根淺色柱子中間原本有壁龕" hidden />
         <p id="library-target" class="library-target" hidden></p>
-        <p id="library-status" role="status" class="library-status">你來圖書館赴約，卻只在閱覽桌上看到一張她留下的便條。</p>
+        <p id="library-status" role="status" class="library-status">你來圖書館赴約，卻沒見到芮。她把舊照片和勘誤留在了閱覽室。</p>
         <div id="library-move" aria-label="觸控移動">
           <button type="button" data-move="KeyW" aria-label="向前">↑</button>
           <button type="button" data-move="KeyA" aria-label="向左">←</button>
@@ -41,6 +42,11 @@
         <div id="library-inventory"></div>
       </section>
       <p class="library-help" id="library-help">WASD 移動，拖曳場景轉頭（也可用方向鍵）。靠近後直接點物件，或對準物件按 E。選取背包道具後，再點要使用的物件。觸控可按住畫面內的箭頭移動。</p>
+      <dialog id="library-inspect" class="library-inspect" aria-labelledby="library-inspect-title">
+        <div class="library-inspect-head"><h2 id="library-inspect-title" tabindex="-1"></h2><button type="button" class="quiet" id="library-inspect-close">收起</button></div>
+        <div id="library-inspect-body"></div>
+        <p id="library-inspect-status" role="status"></p>
+      </dialog>
     </main>
     <script type="module" src="/src/library.js"></script>
   </body>
